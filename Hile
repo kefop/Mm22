@@ -1,0 +1,417 @@
+--[[
+    Project: MM2 Ultimate Pro Hub v5 (Custom Elysium Link)
+    Game: Murder Mystery 2
+--]]
+
+local pcall, getgenv, loadstring, game = pcall, getgenv, loadstring, game
+
+-- Rayfield UI Yüklemesi
+local success, Rayfield = pcall(function()
+    return loadstring(game:HttpGet('https://sirius.menu/rayfield'))()
+end)
+
+if not success or not Rayfield then
+    warn("[MM2 Hub]: Arayüz kütüphanesi yüklenemedi!")
+    return
+end
+
+-- Servisler
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local CoreGui = game:GetService("CoreGui")
+
+local LocalPlayer = Players.LocalPlayer
+local Camera = Workspace.CurrentCamera
+
+-- Ayarlar
+getgenv().MM2Advanced = {
+    SilentAim = false,
+    AimPart = "HumanoidRootPart",
+    AutoGrab = false,
+    GunNotifier = true,
+    RoleNotifier = false,
+    WalkSpeed = 16,
+    JumpPower = 50,
+    Noclip = false,
+    InfJump = false,
+    Spinbot = false
+}
+
+-- Mobil Ekran Butonu Oluşturma (Grab Gun Floating Button)
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "MM2FloatingButtonGui"
+ScreenGui.Parent = CoreGui
+ScreenGui.ResetOnSpawn = false
+
+local GrabButton = Instance.new("TextButton")
+GrabButton.Name = "GrabButton"
+GrabButton.Parent = ScreenGui
+GrabButton.BackgroundColor3 = Color3.fromRGB(255, 69, 0)
+GrabButton.Position = UDim2.new(0.1, 0, 0.4, 0)
+GrabButton.Size = UDim2.new(0, 70, 0, 70)
+GrabButton.Font = Enum.Font.GothamBold
+GrabButton.Text = "GRAB"
+GrabButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+GrabButton.TextSize = 14
+GrabButton.Visible = false
+
+local UICorner = Instance.new("UICorner")
+UICorner.CornerRadius = UDim.new(1, 0)
+UICorner.Parent = GrabButton
+
+-- Butonu hareket ettirilebilir yapma (Draggable for Mobile)
+local dragging, dragInput, dragStart, startPos
+GrabButton.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = GrabButton.Position
+        input.Changed:Connect(function()
+            if input.UserInputState == Enum.UserInputState.End then
+                dragging = false
+            end
+        end)
+    end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+    if dragging and (input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1) then
+        local delta = input.Position - dragStart
+        GrabButton.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+    end
+end)
+
+-- Mobil Butona Basınca Çalışacak Silah Alma Fonksiyonu
+local function GrabGunAction()
+    pcall(function()
+        local grabbed = false
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if v.Name == "GunDrop" and v:FindFirstChild("Handle") then
+                LocalPlayer.Character.HumanoidRootPart.CFrame = v.Handle.CFrame + Vector3.new(0, 2, 0)
+                task.wait(0.1)
+                if firetouchinterest then
+                    firetouchinterest(LocalPlayer.Character.HumanoidRootPart, v.Handle, 0)
+                    firetouchinterest(LocalPlayer.Character.HumanoidRootPart, v.Handle, 1)
+                end
+                grabbed = true
+                break
+            end
+        end
+        if not grabbed then
+            Rayfield:Notify({Title = "MM2 Hub", Content = "Haritada şu an yerde silah yok!", Duration = 2})
+        end
+    end)
+end
+
+GrabButton.MouseButton1Click:Connect(GrabGunAction)
+
+-- Rayfield Arayüz Penceresi
+local Window = Rayfield:CreateWindow({
+    Name = "MM2 Ultimate Pro Hub | Delta Fix",
+    LoadingTitle = "Script Yükleniyor...",
+    LoadingSubtitle = "By Professional Developer",
+    ConfigurationSaving = { Enabled = false, FolderName = "MM2Hub", FileName = "Config" },
+    Discord = { Enabled = false, Invite = "noinvite", RememberJoins = true },
+    KeySystem = false,
+})
+
+-- Sekmeler
+local TabCombat = Window:CreateTab("Combat & Gun", 4483362458)
+local TabVisuals = Window:CreateTab("Visuals & ESP", 4483345998)
+local TabPlayer = Window:CreateTab("Player Mods", 4483362458)
+local TabTeleport = Window:CreateTab("Teleports & Misc", 4483345998)
+local TabYan = Window:CreateTab("Yan", 4483362458)
+
+-------------------------------------------------------------------------
+-- 1. COMBAT & GUN SEKMESİ
+-------------------------------------------------------------------------
+TabCombat:CreateSection("Silent Aim")
+
+TabCombat:CreateToggle({
+    Name = "Silent Aim (Katile Kilitlenme)",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.SilentAim = Value
+    end,
+})
+
+TabCombat:CreateSection("Gelişmiş Silah (Grab Gun) Araçları")
+
+TabCombat:CreateToggle({
+    Name = "Ekranda Hareketli Grab Butonunu Göster",
+    CurrentValue = false,
+    Callback = function(Value)
+        GrabButton.Visible = Value
+    end,
+})
+
+TabCombat:CreateButton({
+    Name = "Yerdeki Silahı Direkt Al (Teleport + Touch)",
+    Callback = function()
+        GrabGunAction()
+    end,
+})
+
+TabCombat:CreateToggle({
+    Name = "Otomatik Silah Alıcı (Auto Grab Loop)",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.AutoGrab = Value
+    end,
+})
+
+-------------------------------------------------------------------------
+-- 2. VISUALS & ESP SEKMESİ
+-------------------------------------------------------------------------
+TabVisuals:CreateSection("Bildirim ve Rol Sistemleri")
+
+TabVisuals:CreateToggle({
+    Name = "Silah Düşme Bildirimi (Gun Drop Notifier)",
+    CurrentValue = true,
+    Callback = function(Value)
+        getgenv().MM2Advanced.GunNotifier = Value
+    end,
+})
+
+TabVisuals:CreateToggle({
+    Name = "Canlı Rol Paneli (Katil & Şerif Tespiti)",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.RoleNotifier = Value
+    end,
+})
+
+local RoleInfoLabel = TabVisuals:CreateParagraph({Title = "Anlık Rol Durumu", Content = "Katil: Bekleniyor...\nŞerif: Bekleniyor..."})
+
+-- Silah Bildirim ve Auto Grab Takibi
+local lastGunState = false
+RunService.Heartbeat:Connect(function()
+    pcall(function()
+        local gunFound = false
+        for _, v in ipairs(Workspace:GetDescendants()) do
+            if v.Name == "GunDrop" then
+                gunFound = true
+                break
+            end
+        end
+        
+        if gunFound and not lastGunState and getgenv().MM2Advanced.GunNotifier then
+            Rayfield:Notify({
+                Title = "⚠️ DİKKAT: SİLAH DÜŞTÜ!",
+                Content = "Haritada bir yerde Şerif vuruldu! Silahı almak için 'GRAB' butonunu kullan.",
+                Duration = 5
+            })
+        end
+        lastGunState = gunFound
+        
+        if getgenv().MM2Advanced.AutoGrab and gunFound and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            for _, v in ipairs(Workspace:GetDescendants()) do
+                if v.Name == "GunDrop" and v:FindFirstChild("Handle") then
+                    LocalPlayer.Character.HumanoidRootPart.CFrame = v.Handle.CFrame + Vector3.new(0, 1, 0)
+                    if firetouchinterest then
+                        firetouchinterest(LocalPlayer.Character.HumanoidRootPart, v.Handle, 0)
+                        firetouchinterest(LocalPlayer.Character.HumanoidRootPart, v.Handle, 1)
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+-- Rol Bulucu Loop
+RunService.RenderStepped:Connect(function()
+    if getgenv().MM2Advanced.RoleNotifier then
+        local mText = "Bilinmiyor"
+        local sText = "Bilinmiyor"
+        
+        for _, p in ipairs(Players:GetPlayers()) do
+            if p ~= LocalPlayer and p.Character then
+                pcall(function()
+                    if p.Backpack:FindFirstChild("Knife") or p.Character:FindFirstChild("Knife") then
+                        mText = p.Name .. " (KATİL)"
+                    end
+                    if p.Backpack:FindFirstChild("Gun") or p.Character:FindFirstChild("Gun") then
+                        sText = p.Name .. " (ŞERİF)"
+                    end
+                end)
+            end
+        end
+        RoleInfoLabel:Set({Title = "Anlık Rol Durumu", Content = "Katil: " .. mText .. "\nŞerif: " .. sText})
+    end
+end)
+
+-------------------------------------------------------------------------
+-- 3. PLAYER MODS SEKMESİ
+-------------------------------------------------------------------------
+TabPlayer:CreateSection("Karakter Özellikleri")
+
+TabPlayer:CreateSlider({
+    Name = "WalkSpeed (Hız)",
+    Range = {16, 120},
+    Increment = 1,
+    CurrentValue = 16,
+    Callback = function(Value)
+        getgenv().MM2Advanced.WalkSpeed = Value
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.WalkSpeed = Value
+        end
+    end,
+})
+
+TabPlayer:CreateSlider({
+    Name = "JumpPower (Zıplama)",
+    Range = {50, 250},
+    Increment = 1,
+    CurrentValue = 50,
+    Callback = function(Value)
+        getgenv().MM2Advanced.JumpPower = Value
+        if LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("Humanoid") then
+            LocalPlayer.Character.Humanoid.JumpPower = Value
+        end
+    end,
+})
+
+TabPlayer:CreateToggle({
+    Name = "Noclip (Duvarlardan Geçme)",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.Noclip = Value
+    end,
+})
+
+TabPlayer:CreateToggle({
+    Name = "Infinite Jump (Sınırsız Zıplama)",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.InfJump = Value
+    end,
+})
+
+TabPlayer:CreateToggle({
+    Name = "Spinbot",
+    CurrentValue = false,
+    Callback = function(Value)
+        getgenv().MM2Advanced.Spinbot = Value
+    end,
+})
+
+-------------------------------------------------------------------------
+-- 4. TELEPORT & MISC SEKMESİ
+-------------------------------------------------------------------------
+TabTeleport:CreateSection("Işınlanma Noktaları")
+
+TabTeleport:CreateButton({
+    Name = "Lobiye Işınlan",
+    Callback = function()
+        pcall(function()
+            LocalPlayer.Character.HumanoidRootPart.CFrame = CFrame.new(0, 150, 0)
+        end)
+    end,
+})
+
+TabTeleport:CreateButton({
+    Name = "Katilin Yanına Işınlan",
+    Callback = function()
+        pcall(function()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    if p.Backpack:FindFirstChild("Knife") or p.Character:FindFirstChild("Knife") then
+                        LocalPlayer.Character.HumanoidRootPart.CFrame = p.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+                        break
+                    end
+                end
+            end
+        end)
+    end,
+})
+
+TabTeleport:CreateButton({
+    Name = "Şerifin Yanına Işınlan",
+    Callback = function()
+        pcall(function()
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    if p.Backpack:FindFirstChild("Gun") or p.Character:FindFirstChild("Gun") then
+                        LocalPlayer.Character.HumanoidRootPart.CFrame = p.Character.HumanoidRootPart.CFrame * CFrame.new(0, 0, 3)
+                        break
+                    end
+                end
+            end
+        end)
+    end,
+})
+
+-------------------------------------------------------------------------
+-- 5. YAN SEKMESİ (Elysium Script Butonu)
+-------------------------------------------------------------------------
+TabYan:CreateSection("Harici Scriptler")
+
+TabYan:CreateButton({
+    Name = "Elysium Script Çalıştır",
+    Callback = function()
+        pcall(function()
+            loadstring(game:HttpGet("https://raw.githubusercontent.com/pidrilatest/elysium/refs/heads/main/mvsd_elysium.lua"))()
+        end)
+        Rayfield:Notify({
+            Title = "Elysium Script",
+            Content = "Script başarıyla çalıştırıldı!",
+            Duration = 3
+        })
+    end,
+})
+
+-------------------------------------------------------------------------
+-- ARKA PLAN MOTORU (BACKEND LOOPS)
+-------------------------------------------------------------------------
+
+RunService.RenderStepped:Connect(function()
+    pcall(function()
+        if getgenv().MM2Advanced.SilentAim then
+            for _, p in ipairs(Players:GetPlayers()) do
+                if p ~= LocalPlayer and p.Character then
+                    if p.Backpack:FindFirstChild("Knife") or p.Character:FindFirstChild("Knife") then
+                        local targetPart = p.Character:FindFirstChild(getgenv().MM2Advanced.AimPart)
+                        if targetPart then
+                            Camera.CFrame = CFrame.new(Camera.CFrame.Position, targetPart.Position)
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end)
+
+RunService.Stepped:Connect(function()
+    pcall(function()
+        if getgenv().MM2Advanced.Noclip and LocalPlayer.Character then
+            for _, part in ipairs(LocalPlayer.Character:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+        end
+    end)
+end)
+
+UserInputService.JumpRequest:Connect(function()
+    pcall(function()
+        if getgenv().MM2Advanced.InfJump and LocalPlayer.Character then
+            local hum = LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+            if hum then
+                hum:ChangeState(Enum.HumanoidStateType.Jumping)
+            end
+        end
+    end)
+end)
+
+RunService.RenderStepped:Connect(function()
+    pcall(function()
+        if getgenv().MM2Advanced.Spinbot and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+            LocalPlayer.Character.HumanoidRootPart.CFrame = LocalPlayer.Character.HumanoidRootPart.CFrame * CFrame.Angles(0, math.rad(35), 0)
+        end
+    end)
+end)
+
+Rayfield:LoadConfiguration()
